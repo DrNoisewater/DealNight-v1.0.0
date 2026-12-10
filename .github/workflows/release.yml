@@ -1,0 +1,110 @@
+name: Build and release
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', '**.txt', 'Docs/**', 'Tools/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      code: ${{ steps.v.outputs.code }}
+      ready: ${{ steps.s.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Work out version
+        id: v
+        run: |
+          base=$(grep -m1 'bundleVersion:' ProjectSettings/ProjectSettings.asset | awk '{print $2}')
+          major=$(echo "$base" | cut -d. -f1); minor=$(echo "$base" | cut -d. -f2)
+          patch=${{ github.run_number }}
+          echo "version=$major.$minor.$patch" >> "$GITHUB_OUTPUT"
+          echo "code=$((major * 1000000 + minor * 10000 + patch))" >> "$GITHUB_OUTPUT"
+      - name: Check Unity licence secrets
+        id: s
+        env:
+          L: ${{ secrets.UNITY_LICENSE }}
+          E: ${{ secrets.UNITY_EMAIL }}
+          P: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -n "$L" ] && [ -n "$E" ] && [ -n "$P" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::warning::Unity licence secrets are not set yet, so no build was made. See RELEASES.md."; echo "ready=false" >> "$GITHUB_OUTPUT"; fi
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [Android, StandaloneWindows64]
+    steps:
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: false
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ matrix.target }}-${{ hashFiles('Packages/packages-lock.json') }}
+          restore-keys: Library-${{ matrix.target }}-
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          targetPlatform: ${{ matrix.target }}
+          buildMethod: DealNight.Editor.CiBuild.Build
+          buildName: DealNight
+          versioning: Custom
+          version: ${{ needs.prepare.outputs.version }}
+          androidVersionCode: ${{ needs.prepare.outputs.code }}
+          androidExportType: androidPackage
+          androidKeystoreName: dealnight.keystore
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+      - name: Package
+        run: |
+          v=${{ needs.prepare.outputs.version }}
+          mkdir -p out
+          if [ "${{ matrix.target }}" = "Android" ]; then
+            sudo cp "$(find build/Android -name '*.apk' | head -1)" "out/DealNight-$v.apk"
+          else
+            (cd build/StandaloneWindows64 && sudo zip -qr "$GITHUB_WORKSPACE/out/DealNight-$v-windows.zip" .)
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: out/*
+
+  release:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v=${{ needs.prepare.outputs.version }}
+          gh release create "v$v" out/* --target "$GITHUB_SHA" --title "Deal Night v$v" --generate-notes
