@@ -36,4 +36,11 @@ namespace DealNight.Tests { public class EditModeTests {
  [Test] public void OpponentIdentities(){RuleChecks.OpponentIdentities();}
  [Test] public void AnimationSpeedSteps(){RuleChecks.AnimationSpeedSteps();}
  [Test] public void ContextPayment(){RuleChecks.ContextPayment();}
+ [Test] public void CompleteSetRestrictions(){RuleChecks.CompleteSetRestrictions();}
+ [Test] public void DealBreakerNo(){RuleChecks.DealBreakerNo();}
+ [Test] public void HandLimitBoundary(){RuleChecks.HandLimitBoundary();}
+ [Test] public void WinNeedsDifferentColors(){RuleChecks.WinNeedsDifferentColors();}
+ [Test] public void RentWithWildsAndBuildings(){RuleChecks.RentWithWildsAndBuildings();}
+ [Test] public void RentCancelled(){RuleChecks.RentCancelled();}
+ [Test] public void ShortPayment(){RuleChecks.ShortPayment();}
 } }

@@ -31,4 +31,18 @@ PASS WildTransferAndRotate
 PASS PlacementDecisions
 PASS SmartPayments
 PASS SameColorWildcardMoveIsFree
-PASS 300 seeded AI matches; max commands=397; total commands=44148
+PASS OpponentIdentities
+PASS AnimationSpeedSteps
+PASS ContextPayment
+Tutorial actions: 43
+PASS GuidedTutorial
+PASS ChargeRecommendations
+PASS ChargeTargetRanking
+PASS CompleteSetRestrictions
+PASS DealBreakerNo
+PASS HandLimitBoundary
+PASS WinNeedsDifferentColors
+PASS RentWithWildsAndBuildings
+PASS RentCancelled
+PASS ShortPayment
+PASS 300 seeded AI matches; max commands=355; total commands=43646
